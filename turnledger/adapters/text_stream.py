@@ -1,10 +1,10 @@
-"""Text-streaming adapter — the m1 analog of the m2 voice barge-in.
+"""Text-streaming adapter — a headless analog of voice barge-in.
 
 A real-time voice agent has no lightweight "interrupt" surface you can test
-in 10 seconds — you need a LiveKit room, an STT, a TTS, a model. So m1 ships
-a text-streaming analog: a canned agent utterance is streamed token by token
-to the terminal, and the user barges in by pressing Enter. The same
-save/yield/resume primitive that the m2 LiveKit adapter wires to
+in 10 seconds — you need a LiveKit room, an STT, a TTS, a model. This module
+ships a text-streaming analog: a canned agent utterance is streamed token by
+token to the terminal, and the user barges in by pressing Enter. The same
+save/yield/resume primitive the optional LiveKit adapter wires to
 ``OverlappingSpeechEvent`` is wired here to a keyboard predicate.
 
 This module contains two things:
@@ -14,8 +14,8 @@ This module contains two things:
   callback own the input surface, so the agent is testable headless.
 * ``TextBargeInSimulator`` — drives the agent through a scripted barge-in
   and produces the visible contrast: ledger mode resumes from the
-  interrupted token; restart mode (the default voice-assistant behavior)
-  aborts and restarts from the top.
+  interrupted token; restart mode (the explicit drop-and-restart
+  comparison) aborts and restarts from the top.
 """
 
 from __future__ import annotations
@@ -43,8 +43,9 @@ class TextStreamAgent:
     (which returns the user's utterance), then ``resume``s continuing from
     the interrupted token — instead of restarting from the top.
 
-    This is the same handshake the m2 LiveKit adapter performs for voice;
-    only the interrupt surface differs (keyboard vs. ``OverlappingSpeechEvent``).
+    This is the same handshake the optional LiveKit adapter exposes for
+    voice; only the interrupt surface differs (keyboard vs.
+    ``OverlappingSpeechEvent``).
     """
 
     def __init__(
@@ -86,9 +87,9 @@ class TextStreamAgent:
                 no-op returning an empty string.
             start_token: where to (re)start streaming — used by ``resume()``.
             restart_on_interrupt: contrast mode. If ``True``, on barge-in the
-                agent ABORTS and restarts from token 0 (the default
-                voice-assistant drop-and-restart behavior), instead of
-                resuming. The ledger still records the suspend for audit.
+                agent ABORTS and restarts from token 0 (the explicit
+                drop-and-restart comparison), instead of resuming. The ledger
+                still records the suspend for audit.
 
         Returns:
             The list of tokens the agent emitted (agent voice only; the
@@ -119,11 +120,11 @@ class TextStreamAgent:
                 # user finishes and returns their utterance.
                 user_utterance = on_yield(entry)
                 if restart_on_interrupt:
-                    # Default voice-assistant behavior: drop the in-flight
-                    # continuation state and re-speak the turn from the top.
-                    # The visible output keeps what the user already heard
-                    # (the prefix) so the contrast — prefix spoken twice —
-                    # is legible; only the continuation cursor resets.
+                    # Restart comparison mode: drop the in-flight continuation
+                    # state and re-speak the turn from the top. The visible
+                    # output keeps what the user already heard (the prefix)
+                    # so the contrast — prefix spoken twice — is legible;
+                    # only the continuation cursor resets.
                     i = 0
                     continue
                 # TurnLedger resume-continue: pick up from the interrupted token.
@@ -231,7 +232,7 @@ class TextBargeInSimulator:
         }
 
     def run_restart_mode(self, ledger: TurnLedger | None = None) -> dict[str, Any]:
-        """Drop-and-restart mode (default voice-assistant behavior)."""
+        """Drop-and-restart comparison mode (explicit contrast run)."""
         if ledger is None:
             from .. import InMemoryLedger
 

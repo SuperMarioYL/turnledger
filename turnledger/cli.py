@@ -9,8 +9,8 @@ mid-stream to barge in; type a line and Enter to finish. The agent yields the
 floor, then **resumes continuing from the interrupted token** — toggle
 contrast mode to see the default drop-and-restart behavior side by side.
 
-This is the m1 happy path (mvp_plan §3): ``pip install turnledger`` then
-``turnledger demo`` to the 30-second "wow" in under 60 seconds.
+This is the text-streaming happy path: ``pip install turnledger`` then
+``turnledger demo`` to see yield-and-resume in the terminal.
 
 ``turnledger history TURN_ID`` reads the durable SQLiteStore audit log back
 (the ledger side of the demo: what was suspended, when it was resumed).
@@ -382,7 +382,7 @@ def info() -> None:
 
     typer.echo(f"turnledger {__version__}")
     typer.echo("core: TurnCursor / LedgerEntry / Ledger / InMemoryLedger / SQLiteLedger")
-    typer.echo("adapters: turnledger.adapters.text_stream (m1) / .livekit (m2, voice)")
+    typer.echo("adapters: turnledger.adapters.text_stream / .livekit (optional voice)")
     typer.echo("commands: demo (barge-in contrast) / history (SQLite audit log)")
 
 

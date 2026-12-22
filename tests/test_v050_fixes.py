@@ -1,7 +1,8 @@
 """v0.5.0 tests — resume closes all pending suspensions, InMemory snapshot parity,
-validated cursor copies.
+validated cursor copies, single demo stdin listener, sqlite contrast turn
+isolation, clean history schema errors, and truthful release artifacts.
 
-Regression tests for three defects reproduced on the shipped v0.4.0 source:
+Regression tests for six defects reproduced on the shipped v0.4.0 source:
 
 1. ``Ledger.resume`` marked only the newest pending suspension resumed, leaving
    older pending suspends resumable: a second ``resume()`` replayed a stale
@@ -12,6 +13,14 @@ Regression tests for three defects reproduced on the shipped v0.4.0 source:
 3. ``TurnCursor.with_step`` / ``with_sub_step`` used ``model_copy(update=...)``,
    which skips pydantic validation, so negative indices bypassed the declared
    ``ge=0`` constraint and could be persisted through ``suspend()``.
+4. Each ``_run_mode`` started its own ``_KeyboardBargeIn`` whose thread stayed
+   blocked in ``readline()``, swallowing the restart mode's barge-in.
+5. The contrast restart run shared ``turn-demo`` and the durable SQLite db with
+   the resume-continue run, leaving a false pending suspension and accumulated
+   rows across invocations.
+6. ``SQLiteStore.read_entries`` indexed fixed column names on a ``SELECT *`` row,
+   so a foreign ``ledger_entries`` schema raised a raw ``IndexError`` instead of
+   the documented clean exit-2 read error.
 """
 
 from __future__ import annotations
@@ -459,3 +468,49 @@ class TestHistorySchemaMismatch:
             "yielding",
             "resuming",
         ]
+
+
+# ---------------------------------------------- truthful release artifacts
+
+
+class TestReleaseArtifactTruthfulness:
+    def test_demo_results_version_and_command_reproduce(self) -> None:
+        import turnledger
+
+        record = json.loads(
+            (REPO_ROOT / "docs" / "demo-results.json").read_text(encoding="utf-8")
+        )
+        assert record["version"] == turnledger.__version__
+        step = record["steps"][0]
+        assert step["command"] == "python examples/presentation_demo.py"
+
+        env = dict(os.environ)
+        env["PYTHONPATH"] = os.pathsep.join(
+            filter(None, [str(REPO_ROOT), env.get("PYTHONPATH")])
+        )
+        run = subprocess.run(
+            [sys.executable, "examples/presentation_demo.py"],
+            cwd=REPO_ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert run.returncode == 0, run.stderr
+        assert run.stdout == step["output"]
+
+    @pytest.mark.parametrize(
+        ("readme", "heading"),
+        [
+            ("README.md", "## 运行记录"),
+            ("README.en.md", "## Recorded demo"),
+        ],
+    )
+    def test_readme_recorded_demo_label_matches_release_version(
+        self, readme: str, heading: str
+    ) -> None:
+        import turnledger
+
+        text = (REPO_ROOT / readme).read_text(encoding="utf-8")
+        section = text.split(heading, 1)[1].split("\n## ", 1)[0]
+        assert f"v{turnledger.__version__}" in section

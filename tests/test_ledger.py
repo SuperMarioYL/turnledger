@@ -1,12 +1,12 @@
-"""Tests for the TurnLedger primitive — m1 (save/yield/resume) + m2 (adapters).
+"""Tests for the TurnLedger primitive — save/yield/resume core plus adapters.
 
 Coverage:
   * TurnCursor shape + immutable advances (cursor.py)
   * LedgerEntry phase transitions + is_suspended/is_resumed (ledger.py)
   * InMemoryStore + SQLiteStore parity (store.py)
   * Ledger save/yield/resume handshake, append-only audit, multi-turn (ledger.py)
-  * TextStreamAgent + TextBargeInSimulator contrast (m1 adapter)
-  * LiveKit adapter wiring against the real API surface (m2 adapter) —
+  * TextStreamAgent + TextBargeInSimulator contrast (text adapter)
+  * LiveKit adapter wiring against the real API surface (LiveKit adapter) —
     verified via a lightweight fake session/handle so the test does not
     require a livekit room, and via attribute-name guards so a real
     livekit-agents install keeps the adapter honest.
@@ -283,7 +283,7 @@ class TestLedgerHandshake:
         assert len(ledger.history("t1")) == 2
 
 
-# ---------------------------------------------------- m1 text-stream adapter
+# ------------------------------------------------- text-stream adapter
 
 
 class TestTextStreamAgent:
@@ -375,7 +375,7 @@ class TestTextBargeInSimulator:
         assert result["user_utterances"] == ["wait"]
 
 
-# ----------------------------------------------------- m2 LiveKit adapter API
+# ---------------------------------------------------- LiveKit adapter API
 
 
 class TestLiveKitAdapterAPI:
@@ -445,7 +445,7 @@ class TestLiveKitAdapterAPI:
 
     def test_suspend_called_on_overlapping_speech_through_fake_session(self) -> None:
         # Drive the adapter's suspend path with a fake session + fake event,
-        # without a livekit room. This is the m2 wiring test: the barge-in
+        # without a livekit room. This is the adapter wiring test: the barge-in
         # event must reach ledger.suspend().
         mod = importlib.import_module("turnledger.adapters.livekit")
         if not mod._LIVEKIT_AVAILABLE:

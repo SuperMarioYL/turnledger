@@ -1,8 +1,8 @@
 """Text-streaming barge-in contrast demo.
 
-Run to see TurnLedger resume from the interrupted token vs the default
-restart-from-top behavior. This is the front-of-README demo artifact
-(mvp_plan assets.demo.target_path).
+Run to see TurnLedger resume from the interrupted token vs the explicit
+restart-from-top comparison. This is the runnable text demo referenced by
+the README.
 
     python examples/text_barge_in_demo.py
 

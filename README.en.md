@@ -106,7 +106,7 @@ The LiveKit extra installs optional dependencies; verify compatibility with the 
 
 ## Recorded demo
 
-The v0.1.0 text simulator and a real SQLite close/reopen. Restart is the example’s explicit comparison mode, not a claim about other voice products’ defaults. No actual audio or model request is involved.
+The v0.5.0 text simulator and a real SQLite close/reopen. Restart is the example’s explicit comparison mode, not a claim about other voice products’ defaults. No actual audio or model request is involved.
 
 [Inputs, commands and complete output](docs/demo-results.json)
 
