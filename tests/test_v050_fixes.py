@@ -248,26 +248,27 @@ class TestDemoStdinListenerLifecycle:
             ["demo", "-d", "0.02", "--utterance", _SHORT_UTTERANCE],
             [
                 ("TurnLedger (resume-continue)", b"\nhello\n"),
-                ("Default (drop-and-restart)", b"\nworld\n"),
+                ("Restart comparison (drop-and-restart)", b"\nworld\n"),
             ],
         )
         assert code == 0, out
         assert "agent yielded the floor" in out
         assert "user barge-in: hello" in out
         assert "user barge-in: world" in out
-        assert "restart (drop-and-restart default)" in out
+        assert "restart (drop-and-restart comparison)" in out
+        assert "default" not in out.lower()
         assert "Traceback" not in out
 
     def test_contrast_input_only_in_restart_mode(self, tmp_path) -> None:
         code, out = _run_demo_pty(
             tmp_path,
             ["demo", "-d", "0.02", "--utterance", _SHORT_UTTERANCE],
-            [("Default (drop-and-restart)", b"\nworld\n")],
+            [("Restart comparison (drop-and-restart)", b"\nworld\n")],
         )
         assert code == 0, out
         assert "resume from token" not in out
         assert "user barge-in: world" in out
-        assert "restart (drop-and-restart default)" in out
+        assert "restart (drop-and-restart comparison)" in out
 
     def test_demo_owns_one_keyboard_listener(self, tmp_path, monkeypatch) -> None:
         monkeypatch.chdir(tmp_path)
@@ -362,11 +363,11 @@ class TestDemoSqliteTurnIsolation:
                 "--utterance",
                 _SHORT_UTTERANCE,
             ],
-            [("Default (drop-and-restart)", b"\nworld\n")],
+            [("Restart comparison (drop-and-restart)", b"\nworld\n")],
         )
         assert code == 0, out
         assert "user barge-in: world" in out
-        assert "restart (drop-and-restart default)" in out
+        assert "restart (drop-and-restart comparison)" in out
         db = tmp_path / "turnledger.db"
         assert SQLiteStore.read_entries(str(db), "turn-demo") == []
         assert SQLiteLedger(str(db)).is_resumable("turn-demo") is False
@@ -385,7 +386,7 @@ class TestDemoSqliteTurnIsolation:
             ],
             [
                 ("TurnLedger (resume-continue)", b"\nhello\n"),
-                ("Default (drop-and-restart)", b"\nworld\n"),
+                ("Restart comparison (drop-and-restart)", b"\nworld\n"),
             ],
         )
         assert code == 0, out

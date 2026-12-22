@@ -1,6 +1,6 @@
 """LedgerEntry + the concrete Ledger that implements the save/yield/resume Protocol.
 
-This is the core primitive (mvp_plan §2). Everything else — adapters, CLI,
+This is the core primitive. Everything else — adapters, CLI,
 LiveKit wiring — is a thin layer over the three verbs defined here.
 
 Design notes:
@@ -97,7 +97,7 @@ class Ledger:
     def __init__(self, store: Store) -> None:
         self._store = store
         # The last cursor+payload the adapter reported, for the common case
-        # where suspend() is called with no explicit cursor (mvp_plan §3).
+        # where suspend() is called with no explicit cursor.
         self._last_cursor: dict[str, TurnCursor] = {}
         self._last_payload: dict[str, dict] = {}
         self._lock = threading.Lock()

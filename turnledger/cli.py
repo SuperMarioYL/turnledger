@@ -7,7 +7,7 @@ Run::
 A canned agent utterance streams token by token to the terminal. Press Enter
 mid-stream to barge in; type a line and Enter to finish. The agent yields the
 floor, then **resumes continuing from the interrupted token** — toggle
-contrast mode to see the default drop-and-restart behavior side by side.
+contrast mode to see the drop-and-restart comparison mode side by side.
 
 This is the text-streaming happy path: ``pip install turnledger`` then
 ``turnledger demo`` to see yield-and-resume in the terminal.
@@ -194,14 +194,14 @@ def _print_restart_header() -> None:
     dim = "\033[2m"
     amber = "\033[33m"
     reset = "\033[0m"
-    sys.stdout.write(f"\n{amber}  ↻ restart (drop-and-restart default){reset}\n{dim}  ⋯ from the top:{reset} ")
+    sys.stdout.write(f"\n{amber}  ↻ restart (drop-and-restart comparison){reset}\n{dim}  ⋯ from the top:{reset} ")
     sys.stdout.flush()
 
 
 def _print_agent_header(mode: str) -> None:
     bold = "\033[1m"
     reset = "\033[0m"
-    label = "TurnLedger (resume-continue)" if mode == "ledger" else "Default (drop-and-restart)"
+    label = "TurnLedger (resume-continue)" if mode == "ledger" else "Restart comparison (drop-and-restart)"
     sys.stdout.write(f"\n{bold}▶ {label}{reset}\n  ")
     sys.stdout.flush()
 
@@ -280,7 +280,7 @@ def demo(
     contrast: bool = typer.Option(
         True,
         "--contrast/--no-contrast",
-        help="Run both resume-continue and drop-and-restart modes side by side.",
+        help="Run resume-continue and the drop-and-restart comparison mode side by side.",
     ),
     token_delay: float = typer.Option(
         0.08, "--token-delay", "-d", help="Seconds between streamed tokens (lower = faster)."
@@ -296,7 +296,7 @@ def demo(
     """Stream an agent turn; press Enter mid-stream to barge in.
 
     The agent yields the floor, then resumes continuing from the interrupted
-    token (TurnLedger mode) — vs the default drop-and-restart behavior.
+    token (TurnLedger mode) — vs the drop-and-restart comparison mode.
     """
     if store not in ("memory", "sqlite"):
         raise typer.BadParameter(

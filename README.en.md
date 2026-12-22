@@ -64,7 +64,7 @@ entry = ledger.resume("turn-1")
 print(entry.cursor.token_index, entry.payload)
 ```
 
-Use turnledger demo --contrast for the interactive text example. A custom backend consumes entry and decides how to continue. For explicit database lifetime management, compose Ledger(SQLiteStore(path)) and close the store afterward, as the supplied demo does.
+Use turnledger demo --contrast for the interactive text example, or run `python examples/text_barge_in_demo.py` for the same resume-continue / drop-and-restart contrast without the keyboard. A custom backend consumes entry and decides how to continue. For explicit database lifetime management, compose Ledger(SQLiteStore(path)) and close the store afterward, as the supplied demo does.
 
 The SQLite audit log is readable from the command line — after `turnledger demo --store sqlite`, inspect the turn's suspend/resume records with `turnledger history`:
 

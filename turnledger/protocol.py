@@ -10,7 +10,7 @@ This module defines the two contracts the rest of the package is built on:
   process-local demo to a durable audit log.
 
 Nothing here depends on LiveKit, pipecat, or any agent framework — that is
-the point. The handshake is framework-agnostic by design (mvp_plan §4 / m3).
+the point. The handshake is framework-agnostic by design.
 """
 
 from __future__ import annotations

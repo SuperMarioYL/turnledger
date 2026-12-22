@@ -1,6 +1,6 @@
 """LiveKit agents adapter — binds the ledger to LiveKit's real interrupt surface.
 
-This is the m2 ship target (mvp_plan §5). It wires the framework-agnostic
+It wires the framework-agnostic
 save/yield/resume primitive to LiveKit's *actual* barge-in API — no invented
 hooks. Every name below is the real livekit-agents surface, verified against
 the ``livekit/agents`` main branch:
@@ -20,7 +20,7 @@ the ``livekit/agents`` main branch:
     hook: the user has finished, the agent is about to respond, so the ledger
     resumes continuing from the interrupted point.
 
-Wiring (mvp_plan §4):
+Wiring:
   * ``OverlappingSpeechEvent`` (``is_interruption=True``)  ->  ``ledger.suspend(turn_id)``
   * ``Agent.on_user_turn_completed``                        ->  ``ledger.resume(turn_id)``
   * ``Agent`` configured with ``allow_interruptions=True`` + ``interruption_detection``
@@ -40,7 +40,7 @@ from ..cursor import TurnCursor
 from ..ledger import LedgerEntry
 from ..protocol import TurnLedger
 
-# LiveKit is a heavy optional dependency — only needed for the m2 voice demo.
+# LiveKit is a heavy optional dependency — only needed for the voice adapter.
 # Importing ``turnledger`` (the core) must not require it. We try the import
 # here and degrade to a clear stub if the package is absent.
 try:
@@ -259,7 +259,7 @@ if _LIVEKIT_AVAILABLE:
 else:  # livekit not installed — clear stub so the module still imports.
 
     class LiveKitLedgerAgent:  # type: ignore[no-redef]
-        """Stub; livekit-agents is not installed. Install it to enable the m2 adapter."""
+        """Stub; livekit-agents is not installed. Install it to enable the LiveKit adapter."""
 
         def __init__(self, *args: Any, **kwargs: Any) -> None:  # pragma: no cover
             raise ImportError(_LIVEKIT_INSTALL_HINT)

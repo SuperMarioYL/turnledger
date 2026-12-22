@@ -64,7 +64,7 @@ entry = ledger.resume("turn-1")
 print(entry.cursor.token_index, entry.payload)
 ```
 
-交互式文本演示可用 turnledger demo --contrast。自定义后端读取 entry 并决定如何继续。需要显式关闭数据库时，可组合 Ledger(SQLiteStore(path))，完成后调用 store.close()，如本轮示例。
+交互式文本演示可用 turnledger demo --contrast，或直接运行 `python examples/text_barge_in_demo.py` 查看同一套 resume-continue / drop-and-restart 对照。自定义后端读取 entry 并决定如何继续。需要显式关闭数据库时，可组合 Ledger(SQLiteStore(path))，完成后调用 store.close()，如本轮示例。
 
 SQLite 审计日志可从命令行直接读取——`turnledger demo --store sqlite` 结束后，用 `turnledger history` 查看该轮的挂起/恢复记录：
 
