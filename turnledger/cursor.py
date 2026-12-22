@@ -35,10 +35,22 @@ class TurnCursor(BaseModel):
 
     def advance_token(self) -> "TurnCursor":
         """Return a new cursor advanced by one token (immutable update)."""
-        return self.model_copy(update={"token_index": self.token_index + 1})
+        return TurnCursor(
+            token_index=self.token_index + 1,
+            step_index=self.step_index,
+            sub_step=self.sub_step,
+        )
 
     def with_sub_step(self, sub_step: str) -> "TurnCursor":
-        return self.model_copy(update={"sub_step": sub_step})
+        return TurnCursor(
+            token_index=self.token_index,
+            step_index=self.step_index,
+            sub_step=sub_step,
+        )
 
     def with_step(self, step_index: int, sub_step: str = "") -> "TurnCursor":
-        return self.model_copy(update={"step_index": step_index, "sub_step": sub_step})
+        return TurnCursor(
+            token_index=self.token_index,
+            step_index=step_index,
+            sub_step=sub_step,
+        )

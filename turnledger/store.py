@@ -46,12 +46,17 @@ class InMemoryStore:
 
     def save(self, entry: LedgerEntry) -> None:
         with self._lock:
-            self._entries.setdefault(entry.turn_id, []).append(entry)
+            # Snapshot semantics: store a copy so caller mutation of the
+            # entry it passed in cannot rewrite stored state, matching
+            # SQLiteStore's serialize-on-save round-trip.
+            self._entries.setdefault(entry.turn_id, []).append(
+                entry.model_copy(deep=True)
+            )
 
     def latest_for(self, turn_id: str) -> LedgerEntry | None:
         with self._lock:
             buf = self._entries.get(turn_id)
-            return buf[-1] if buf else None
+            return buf[-1].model_copy(deep=True) if buf else None
 
     def latest_yielding_for(self, turn_id: str) -> LedgerEntry | None:
         with self._lock:
@@ -60,20 +65,31 @@ class InMemoryStore:
                 # resumed), not by phase label: suspend() may stamp
                 # "speaking"/"tool_call" provenance phases (LedgerEntry.
                 # is_suspended defines the same criterion).
-                if entry.yielded_at is not None and entry.resumed_at is None:
-                    return entry
+                if entry.is_suspended:
+                    return entry.model_copy(deep=True)
             return None
 
     def mark_resumed(self, turn_id: str, seq: int, resumed_at: float) -> None:
         with self._lock:
-            for entry in reversed(self._entries.get(turn_id, ())):
+            buf = self._entries.get(turn_id)
+            if not buf:
+                return
+            for i in range(len(buf) - 1, -1, -1):
+                entry = buf[i]
                 if entry.seq == seq and entry.resumed_at is None:
-                    entry.resumed_at = resumed_at
+                    # Replace with a copy carrying the new resumed_at, so
+                    # previously returned snapshots do not mutate.
+                    buf[i] = entry.model_copy(
+                        update={"resumed_at": resumed_at}, deep=True
+                    )
                     return
 
     def entries_for(self, turn_id: str) -> list[LedgerEntry]:
         with self._lock:
-            return list(self._entries.get(turn_id, ()))
+            return [
+                entry.model_copy(deep=True)
+                for entry in self._entries.get(turn_id, ())
+            ]
 
     def next_seq(self, turn_id: str) -> int:
         with self._lock:

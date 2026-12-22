@@ -149,7 +149,7 @@ class Ledger:
             return entry
 
     def resume(self, turn_id: str) -> LedgerEntry | None:
-        """Replay the latest suspended entry, mark resumed. Append-only."""
+        """Replay the latest suspended entry and close every pending suspension."""
         with self._lock:
             latest = self._store.latest_yielding_for(turn_id)
             if latest is None:
@@ -166,10 +166,17 @@ class Ledger:
                 resumed_at=now,
             )
             self._store.save(resumed)
-            # Mark the source yielding entry as resumed (status flip, not a
-            # log append) so latest_yielding_for stops returning it and
-            # is_resumable() correctly reports False after a resume.
-            self._store.mark_resumed(turn_id, latest.seq, now)
+            # Mark every pending suspension of the turn as resumed (status
+            # flip, not a log append), not only the newest: a resumed
+            # suspension must never stay resumable, or a second resume()
+            # would replay a stale cursor.
+            pending = [
+                entry
+                for entry in self._store.entries_for(turn_id)
+                if entry.is_suspended
+            ]
+            for entry in pending:
+                self._store.mark_resumed(turn_id, entry.seq, now)
             # The adapter continues from here; keep the cursor as the last
             # reported so a subsequent suspend() without args still works.
             self._last_cursor[turn_id] = resumed.cursor

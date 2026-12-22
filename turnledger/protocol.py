@@ -69,12 +69,14 @@ class TurnLedger(Protocol):
         ...
 
     def resume(self, turn_id: str) -> LedgerEntry | None:
-        """Replay the latest suspended entry and mark the turn resumed.
+        """Replay the latest suspended entry and close every pending suspension.
 
         Returns:
             A new ``LedgerEntry`` with ``phase == "resuming"`` whose
             ``cursor`` and ``payload`` are copied from the latest un-resumed
-            ``yielding`` entry, or ``None`` if the turn has nothing to resume.
+            suspended entry, or ``None`` if the turn has nothing to resume.
+            Every pending suspension of the turn is marked resumed, so none
+            remains resumable afterwards.
         """
         ...
 
@@ -115,10 +117,10 @@ class Store(ABC):
 
     @abstractmethod
     def mark_resumed(self, turn_id: str, seq: int, resumed_at: float) -> None:
-        """Stamp ``resumed_at`` on the given yielding entry (mark, not append).
+        """Stamp ``resumed_at`` on the given suspended entry (mark, not append).
 
         ``resume()`` appends a new ``resuming`` entry (the append-only log)
-        AND flips this status field on the source ``yielding`` entry so
+        AND flips this status field on each pending suspended entry so
         ``latest_yielding_for`` stops returning it. The mark is a status
         update, not a log append — consistent with the spec's "mark resumed".
         """
