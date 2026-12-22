@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-23
+
+### Fixed
+- **`resume()` closes every pending suspension of the turn.** With two
+  suspends before one resume, only the newest entry was marked resumed, so
+  `is_resumable()` stayed `True` and a second `resume()` replayed a stale
+  cursor. `resume()` now marks every un-resumed suspended entry of the turn
+  resumed while still appending the single `resuming` entry for the newest.
+- **`InMemoryStore` stores and returns snapshots.** The in-memory backend
+  aliased live `LedgerEntry` objects, so history snapshots mutated on a later
+  resume and caller edits rewrote stored state; it now copies on save, returns
+  copies, and replaces entries on `mark_resumed`, matching `SQLiteStore`.
+- **`TurnCursor.with_step` / `with_sub_step` return validated copies.**
+  `model_copy(update=...)` skipped pydantic validation, so negative indices
+  bypassed the declared `ge=0` constraints and could be persisted; both helpers
+  now construct validated cursors and reject invalid state at construction.
+- **The demo owns one keyboard listener per invocation.** Each contrast mode
+  started its own `_KeyboardBargeIn` whose reader thread stayed blocked in
+  `readline()` after `stop()`, swallowing the restart mode's barge-in. One
+  listener now serves both modes and is reset at each mode start.
+- **`demo --store sqlite` keeps the restart contrast run out of the durable
+  turn.** The drop-and-restart half now uses a process-local ledger, each mode's
+  audit line counts only its own entries, and a sqlite demo run clears only its
+  `turn_id` before starting so `history turn-demo` reflects the last invocation.
+- **Schema-mismatched `ledger_entries` tables are a clean error.** The read-only
+  audit reader now verifies the required columns and converts row-shape errors
+  into `sqlite3.DatabaseError`, so `turnledger history` reports
+  `error: cannot read ledger database: ...` and exits 2 instead of raising an
+  `IndexError` traceback.
+
+### Changed
+- `Store` / `Ledger` gained a turn-scoped `clear_turn(turn_id)` (leaves other
+  turns intact); existing methods are unchanged.
+- Version lockstep sweep to 0.5.0: `VERSION`, `pyproject.toml`
+  `[project].version`, `turnledger.__version__`, CLI `--version`, the README
+  hero lines, and `web/site.json` `meta.implementation_version`.
+
 ## [0.4.0] — 2026-11-19
 
 ### Fixed
@@ -138,7 +175,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TurnLedger Cloud hosted backend is signaled in the README roadmap; the
   OSS library stays free.
 
-[Unreleased]: https://github.com/SuperMarioYL/turnledger/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/SuperMarioYL/turnledger/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/SuperMarioYL/turnledger/releases/tag/v0.5.0
 [0.4.0]: https://github.com/SuperMarioYL/turnledger/releases/tag/v0.4.0
 [0.3.0]: https://github.com/SuperMarioYL/turnledger/releases/tag/v0.3.0
 [0.2.0]: https://github.com/SuperMarioYL/turnledger/releases/tag/v0.2.0

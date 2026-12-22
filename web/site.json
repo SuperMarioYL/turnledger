@@ -11,7 +11,7 @@
   "meta": {
     "visual_profile": "neon-particle",
     "demo_source": "docs/demo-results.json",
-    "implementation_version": "0.4.0"
+    "implementation_version": "0.5.0"
   },
   "hero": {
     "eyebrow": {
@@ -117,8 +117,8 @@
           "en": "How the implementation fits together"
         },
         "body": {
-          "zh": "TurnCursor 表示 token/step/sub_step，Ledger 缓存 report 的当前位置，suspend 写 yielding 记录，resume 取最近未恢复记录并写 resuming。Store 有 InMemory 与 SQLite 实现。文本 adapter 使用返回索引继续已知 token 列表；可选 LiveKit adapter 将事件接到账本，进一步恢复生成/播放仍由应用负责。",
-          "en": "TurnCursor describes token/step/sub_step. Ledger caches positions reported by the caller, suspend stores yielding, and resume retrieves a pending entry and records resuming. Store has memory and SQLite implementations. The text adapter continues a known token list from the returned index. Optional LiveKit hooks update ledger state; restoring generation/playout belongs to the application."
+          "zh": "TurnCursor 表示 token/step/sub_step，Ledger 缓存 report 的当前位置，suspend 写 yielding 记录，resume 取最近未恢复记录并写 resuming，同时把该轮所有未恢复挂起项标记为已恢复。Store 有 InMemory 与 SQLite 实现，二者都返回独立快照。文本 adapter 使用返回索引继续已知 token 列表；可选 LiveKit adapter 将事件接到账本，进一步恢复生成/播放仍由应用负责。",
+          "en": "TurnCursor describes token/step/sub_step. Ledger caches positions reported by the caller, suspend stores yielding, and resume retrieves a pending entry, records resuming, and marks every pending suspension of the turn resumed. Store has memory and SQLite implementations, both returning independent snapshots. The text adapter continues a known token list from the returned index. Optional LiveKit hooks update ledger state; restoring generation/playout belongs to the application."
         },
         "image": {
           "light": "/assets/presentation/architecture-light.svg",
@@ -163,8 +163,8 @@
           "en": "Configuration and limits"
         },
         "body": {
-          "zh": "保存 cursor 不等于任意模型/语音流可以精确恢复，adapter 必须实现实际续接。",
-          "en": "Saving a cursor does not make arbitrary model/audio streams resumable; the adapter must implement continuation."
+          "zh": "保存 cursor 不等于任意模型/语音流可以精确恢复，adapter 必须实现实际续接。with_step/with_sub_step 生成经过校验的 cursor；turnledger history 遇到表结构不匹配的 ledger_entries 也会给出明确的读取错误。",
+          "en": "Saving a cursor does not make arbitrary model/audio streams resumable; the adapter must implement continuation. with_step/with_sub_step build validated cursors, and turnledger history reports a schema-mismatched ledger_entries table as a clean read error."
         }
       }
     ]
@@ -175,8 +175,8 @@
       "en": "Run the supplied example"
     },
     "note": {
-      "zh": "v0.4.0 的文本模拟器与真实 SQLite 关闭/重开。restart 是同一示例自定义的对照模式，不代表其他语音产品的默认行为；没有实际音频或模型请求。turnledger history 以只读方式打开账本，不会改动被读取的文件。",
-      "en": "The v0.4.0 text simulator and a real SQLite close/reopen. Restart is the example’s explicit comparison mode, not a claim about other voice products’ defaults. No actual audio or model request is involved. turnledger history opens the ledger read-only and never modifies the file it reads."
+      "zh": "v0.5.0 的文本模拟器与真实 SQLite 关闭/重开。restart 是同一示例自定义的对照模式，不代表其他语音产品的默认行为；没有实际音频或模型请求。turnledger history 以只读方式打开账本，不会改动被读取的文件。",
+      "en": "The v0.5.0 text simulator and a real SQLite close/reopen. Restart is the example’s explicit comparison mode, not a claim about other voice products’ defaults. No actual audio or model request is involved. turnledger history opens the ledger read-only and never modifies the file it reads."
     },
     "source": "https://github.com/SuperMarioYL/turnledger/blob/main/docs/demo-results.json",
     "steps": [

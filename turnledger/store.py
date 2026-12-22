@@ -100,6 +100,10 @@ class InMemoryStore:
         with self._lock:
             self._entries.clear()
 
+    def clear_turn(self, turn_id: str) -> None:
+        with self._lock:
+            self._entries.pop(turn_id, None)
+
 
 class SQLiteStore:
     """SQLite-backed store. Durable; queryable; the OSS audit-log ceiling.
@@ -123,6 +127,16 @@ class SQLiteStore:
     );
     CREATE INDEX IF NOT EXISTS idx_ledger_turn ON ledger_entries(turn_id);
     """
+
+    REQUIRED_COLUMNS = (
+        "turn_id",
+        "seq",
+        "phase",
+        "cursor",
+        "payload",
+        "yielded_at",
+        "resumed_at",
+    )
 
     def __init__(self, path: str = "turnledger.db") -> None:
         self._path = path
@@ -211,6 +225,13 @@ class SQLiteStore:
             self._conn.execute("DELETE FROM ledger_entries")
             self._conn.commit()
 
+    def clear_turn(self, turn_id: str) -> None:
+        with self._lock:
+            self._conn.execute(
+                "DELETE FROM ledger_entries WHERE turn_id = ?", (turn_id,)
+            )
+            self._conn.commit()
+
     @classmethod
     def read_entries(cls, path: str, turn_id: str) -> list[LedgerEntry]:
         """Read one turn from an existing ledger file without creating or modifying it.
@@ -219,18 +240,36 @@ class SQLiteStore:
         reader must not run ``CREATE TABLE IF NOT EXISTS`` inside whatever SQLite
         file the user points it at. A file with no ``ledger_entries`` table (a
         foreign db, an empty file) raises ``sqlite3.OperationalError``, which
-        callers convert to their "not a readable ledger" error.
+        callers convert to their "not a readable ledger" error. A
+        ``ledger_entries`` table with a different shape (e.g. a foreign table of
+        the same name) raises ``sqlite3.DatabaseError`` for the same clean error.
         """
         conn = sqlite3.connect(f"{Path(path).resolve().as_uri()}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         try:
+            columns = {
+                row["name"] for row in conn.execute("PRAGMA table_info(ledger_entries)")
+            }
+            if not columns:
+                raise sqlite3.OperationalError("no such table: ledger_entries")
+            missing = [name for name in cls.REQUIRED_COLUMNS if name not in columns]
+            if missing:
+                raise sqlite3.DatabaseError(
+                    "ledger_entries schema mismatch: missing columns "
+                    + ", ".join(missing)
+                )
             rows = conn.execute(
                 "SELECT * FROM ledger_entries WHERE turn_id = ? ORDER BY seq ASC",
                 (turn_id,),
             ).fetchall()
+            try:
+                return [_row_to_entry(row) for row in rows]
+            except (IndexError, KeyError, TypeError) as exc:
+                raise sqlite3.DatabaseError(
+                    f"ledger_entries row mismatch: {exc}"
+                ) from exc
         finally:
             conn.close()
-        return [_row_to_entry(row) for row in rows]
 
 
 __all__ = ["InMemoryStore", "SQLiteStore"]

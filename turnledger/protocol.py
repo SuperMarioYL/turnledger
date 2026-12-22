@@ -140,3 +140,8 @@ class Store(ABC):
     def clear(self) -> None:
         """Drop all entries (test / reset hook)."""
         ...
+
+    @abstractmethod
+    def clear_turn(self, turn_id: str) -> None:
+        """Drop every entry of one turn, leaving other turns intact."""
+        ...

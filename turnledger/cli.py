@@ -99,11 +99,24 @@ class _KeyboardBargeIn:
     def start(self) -> None:
         if self._thread is not None:
             return
-        self._thread = threading.Thread(target=self._read_loop, daemon=True)
+        self._thread = threading.Thread(
+            target=self._read_loop,
+            name="turnledger-stdin-reader",
+            daemon=True,
+        )
         self._thread.start()
 
     def stop(self) -> None:
         self._stop.set()
+
+    def reset(self) -> None:
+        """Discard an unconsumed barge-in so the next mode starts clean."""
+        while True:
+            try:
+                self._q.get_nowait()
+            except queue.Empty:
+                break
+        self._flag.clear()
 
     def _read_loop(self) -> None:
         # Read stdin line by line. An empty line (just Enter) signals a
@@ -217,51 +230,47 @@ def _run_mode(
     token_delay: float,
     ledger: Ledger,
     turn_id: str,
+    barge_in: _KeyboardBargeIn,
 ) -> None:
-    kb = _KeyboardBargeIn()
     _print_agent_header(mode)
     suspended_entry: LedgerEntry | None = None
 
-    kb.start()
-    try:
-        # Drive the agent token by token so we can pace the playout and
-        # surface the yield/resume markers in line.
-        should_interrupt = kb.predicate()
-        emitted: list[str] = []
-        i = 0
-        while i < len(tokens):
-            tok = tokens[i]
-            if should_interrupt(i, tok):
-                entry = ledger.suspend(
-                    turn_id,
-                    cursor=TurnCursor(token_index=i, step_index=0, sub_step="llm:streaming"),
-                    payload={"emitted_so_far": list(emitted), "adapter": "text_stream"},
-                )
-                suspended_entry = entry
-                _print_yield_header()
-                utter = kb.on_yield(entry)
-                _print_user_block(utter)
-                if mode == "restart":
-                    _print_restart_header()
-                    emitted = []
-                    i = 0
-                    continue
-                resumed = ledger.resume(turn_id)
-                _print_resume_header(resumed.cursor.token_index if resumed else i)
-                i = resumed.cursor.token_index if resumed else i
-                continue
-            ledger.report(
+    # Drive the agent token by token so we can pace the playout and
+    # surface the yield/resume markers in line.
+    should_interrupt = barge_in.predicate()
+    emitted: list[str] = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
+        if should_interrupt(i, tok):
+            entry = ledger.suspend(
                 turn_id,
                 cursor=TurnCursor(token_index=i, step_index=0, sub_step="llm:streaming"),
-                payload={"emitted_so_far": list(emitted)},
+                payload={"emitted_so_far": list(emitted), "adapter": "text_stream"},
             )
-            sys.stdout.write(tok)
-            sys.stdout.flush()
-            emitted.append(tok)
-            time.sleep(token_delay)
-            i += 1
-    finally:
-        kb.stop()
+            suspended_entry = entry
+            _print_yield_header()
+            utter = barge_in.on_yield(entry)
+            _print_user_block(utter)
+            if mode == "restart":
+                _print_restart_header()
+                emitted = []
+                i = 0
+                continue
+            resumed = ledger.resume(turn_id)
+            _print_resume_header(resumed.cursor.token_index if resumed else i)
+            i = resumed.cursor.token_index if resumed else i
+            continue
+        ledger.report(
+            turn_id,
+            cursor=TurnCursor(token_index=i, step_index=0, sub_step="llm:streaming"),
+            payload={"emitted_so_far": list(emitted)},
+        )
+        sys.stdout.write(tok)
+        sys.stdout.flush()
+        emitted.append(tok)
+        time.sleep(token_delay)
+        i += 1
     sys.stdout.write("\n")
     _print_ledger_audit(suspended_entry, ledger, turn_id)
 
@@ -325,12 +334,44 @@ def demo(
                 raise typer.Exit(code=2) from exc
         return InMemoryLedger()
 
-    if contrast:
-        _run_mode(tokens, "ledger", token_delay=token_delay, ledger=_make_ledger(), turn_id=turn_id)
-        sys.stdout.write("\n" + "-" * min(cols, 80) + "\n")
-        _run_mode(tokens, "restart", token_delay=token_delay, ledger=_make_ledger(), turn_id=turn_id)
-    else:
-        _run_mode(tokens, "ledger", token_delay=token_delay, ledger=_make_ledger(), turn_id=turn_id)
+    resume_ledger = _make_ledger()
+    if store == "sqlite":
+        # Each sqlite demo invocation starts from a clean demo turn so
+        # `history turn-demo` reflects exactly this run; other turns stay.
+        resume_ledger.clear_turn(turn_id)
+    # The drop-and-restart comparison never writes the durable demo turn:
+    # it gets its own process-local ledger.
+    restart_ledger: Ledger = InMemoryLedger()
+
+    # One keyboard listener owns stdin for the whole demo: a per-mode reader
+    # from a finished mode would stay blocked in readline() and swallow the
+    # next mode's barge-in.
+    barge_in = _KeyboardBargeIn()
+    barge_in.start()
+    try:
+        _run_mode(
+            tokens,
+            "ledger",
+            token_delay=token_delay,
+            ledger=resume_ledger,
+            turn_id=turn_id,
+            barge_in=barge_in,
+        )
+        if contrast:
+            # Drop anything left over from the resume-continue mode so the
+            # restart mode starts clean and receives its own barge-in.
+            barge_in.reset()
+            sys.stdout.write("\n" + "-" * min(cols, 80) + "\n")
+            _run_mode(
+                tokens,
+                "restart",
+                token_delay=token_delay,
+                ledger=restart_ledger,
+                turn_id=turn_id,
+                barge_in=barge_in,
+            )
+    finally:
+        barge_in.stop()
     sys.stdout.write("\n")
 
 

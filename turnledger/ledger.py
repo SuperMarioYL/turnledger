@@ -203,6 +203,13 @@ class Ledger:
             self._last_payload.clear()
             self._store.clear()
 
+    def clear_turn(self, turn_id: str) -> None:
+        """Drop one turn's entries and cached position; other turns stay intact."""
+        with self._lock:
+            self._last_cursor.pop(turn_id, None)
+            self._last_payload.pop(turn_id, None)
+            self._store.clear_turn(turn_id)
+
 
 class InMemoryLedger(Ledger):
     """A ``Ledger`` backed by an in-process store. The default happy path."""

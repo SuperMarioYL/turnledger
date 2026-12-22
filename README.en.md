@@ -9,7 +9,7 @@
 
 **TurnLedger stores a turn’s cursor and payload at interruption, using memory or SQLite, and returns the suspended state to an adapter for continuation.**
 
-`v0.4.0` · `Python 3.10+` · [MIT](LICENSE) · [GitHub](https://github.com/SuperMarioYL/turnledger) · [Website](https://turnledger.lei6393.com)
+`v0.5.0` · `Python 3.10+` · [MIT](LICENSE) · [GitHub](https://github.com/SuperMarioYL/turnledger) · [Website](https://turnledger.lei6393.com)
 
 ## Why it helps
 
@@ -24,7 +24,7 @@ An interrupted long response needs an explicit record of what was emitted and wh
 
 ## Architecture
 
-TurnCursor describes token/step/sub_step. Ledger caches positions reported by the caller, suspend stores yielding, and resume retrieves a pending entry and records resuming. Store has memory and SQLite implementations. The text adapter continues a known token list from the returned index. Optional LiveKit hooks update ledger state; restoring generation/playout belongs to the application.
+TurnCursor describes token/step/sub_step. Ledger caches positions reported by the caller, suspend stores yielding, and resume retrieves a pending entry, records resuming, and marks every pending suspension of the turn resumed. Store has memory and SQLite implementations, both returning independent snapshots. The text adapter continues a known token list from the returned index. Optional LiveKit hooks update ledger state; restoring generation/playout belongs to the application.
 
 <picture>
   <source media="(max-width: 640px) and (prefers-color-scheme: dark)" srcset="assets/presentation/architecture-mobile-dark.svg">
@@ -74,7 +74,7 @@ turnledger history turn-demo     # print every LedgerEntry of the turn (seq/phas
 turnledger history turn-demo --json --db path/to/turnledger.db
 ```
 
-`turnledger history` opens the ledger file read-only: pointing it at another SQLite file or an empty file gives an explicit `error: cannot read ledger database` message instead of creating tables or modifying the file, and `--json` prints `[]` for a turn with no entries — the output is always a JSON list.
+`turnledger history` opens the ledger file read-only: pointing it at another SQLite file, an empty file, or a `ledger_entries` table with a mismatched schema gives an explicit `error: cannot read ledger database` message instead of creating tables or modifying the file, and `--json` prints `[]` for a turn with no entries — the output is always a JSON list.
 
 ## Capabilities and integrations
 
@@ -96,9 +96,11 @@ turnledger history turn-demo --json --db path/to/turnledger.db
 
 ## Configuration and limits
 
-The core needs no service configuration. Use distinct turn_id values and payloads serializable by the selected store. report only updates the process-local position; it does not persist a position before suspend.
+The core needs no service configuration. Use distinct turn_id values and payloads serializable by the selected store. report only updates the process-local position; it does not persist a position before suspend. with_step/with_sub_step build validated cursors, so invalid indices are rejected at construction.
 
-resume appends a record and updates the original yielding entry’s resumed_at, so this is not an immutable audit log. The core uses synchronous local storage, not cross-node consistency.
+resume appends a record and updates resumed_at on every pending suspension of the turn (including speaking/tool_call), so this is not an immutable audit log. The core uses synchronous local storage, not cross-node consistency.
+
+The demo owns one keyboard listener for the whole invocation; `--store sqlite` clears only the current turn_id before each run, and the drop-and-restart comparison writes to a process-local ledger instead of the durable audit log.
 
 The LiveKit extra installs optional dependencies; verify compatibility with the adapter’s imports. Its token_index is derived from speech counting, not an exact audio sample position. It exposes restoration state without automatically rebuilding cancelled audio/model streams.
 
